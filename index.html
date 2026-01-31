@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>SMR Grand Strategy — 最終版</title>
+<style>
+:root{
+  --bg:#05060a; --card:#141826; --card2:#0c0f18; --muted:#98a0b2;
+  --accent:#00ff99; --blue:#3b82ff; --red:#ff4d4d; --gray:#6b7280;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;background:linear-gradient(180deg,#05060a,#0b0f14);color:#fff;font-family:"Noto Sans TC",system-ui;}
+.wrap{max-width:920px;margin:0 auto;padding:12px 14px 340px}
+.title{text-align:center;font-size:20px;font-weight:800;margin:12px 0}
+
+.card{background:linear-gradient(180deg,var(--card),var(--card2));border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.side{flex:1;min-width:240px}
+.label{font-weight:800;color:#cfe3ff;margin-bottom:6px}
+
+.slots{display:flex;gap:10px;justify-content:center}
+.slot{width:72px;height:92px;border-radius:12px;background:#0e1520;
+display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid transparent;cursor:pointer}
+.slot.selected{border-color:#00ff99}
+.slot.empty{color:#7a8697}
+
+.raw{text-align:center;font-size:13px;color:var(--muted);margin-top:6px}
+
+.clearBtn{background:#333;color:white;padding:10px 14px;border-radius:12px;border:none;cursor:pointer}
+
+.smrBox{background:#0b1118;border-radius:12px;padding:12px;margin-top:10px}
+.smrLine{margin-top:8px;font-size:15px;color:#e6eef8}
+
+.resultRow{display:flex;gap:14px;margin-top:12px}
+.resultRow button{flex:1;padding:18px;font-size:20px;border-radius:16px;font-weight:800;border:none;cursor:pointer}
+.btnBlue{background:var(--blue);color:white}
+.btnRed{background:var(--red);color:white}
+.btnGray{background:var(--gray);color:white}
+
+.history{max-height:300px;overflow-y:auto;margin-top:8px}
+.histItem{background:#0b1118;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px}
+.histTop{display:flex;justify-content:space-between;align-items:center}
+.miniRow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.miniSlot{min-width:36px;height:40px;border-radius:8px;background:#0e1520;display:flex;align-items:center;justify-content:center;font-size:14px}
+
+.predict{color:#9aa0a6;font-weight:700;margin-right:8px}
+.ok{color:var(--accent);font-weight:800;margin-left:6px}
+.bad{color:var(--red);font-weight:800;margin-left:6px}
+.neutral{color:#bbb;font-weight:700;margin-left:6px}
+
+.kbdWrap{position:fixed;left:0;right:0;bottom:0;background:#05080f;padding:12px;box-shadow:0 -6px 20px rgba(0,0,0,.6)}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;max-width:920px;margin:0 auto}
+.key{background:#131824;padding:14px;border-radius:12px;text-align:center;font-size:18px;cursor:pointer;user-select:none}
+.key.red{background:#ff4d4d;color:white;font-weight:800}
+
+/* responsive */
+@media(max-width:640px){
+  .slot{width:58px;height:76px;font-size:18px}
+  .keys{grid-template-columns:repeat(3,1fr)}
+  .resultRow button{font-size:18px;padding:14px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">SMR Grand Strategy — 最終穩定版</div>
+
+  <!-- slots -->
+  <div class="card">
+    <div class="row">
+      <div class="side">
+        <div class="label">閒 PLAYER</div>
+        <div class="slots">
+          <div id="P1" class="slot empty" onclick="selectSlot(0)"></div>
+          <div id="P2" class="slot empty" onclick="selectSlot(1)"></div>
+          <div id="P3" class="slot empty" onclick="selectSlot(4)"></div>
+        </div>
+        <div class="raw">原始點數：<span id="pRaw">0</span></div>
+      </div>
+      <div class="side">
+        <div class="label">莊 BANKER</div>
+        <div class="slots">
+          <div id="B1" class="slot empty" onclick="selectSlot(2)"></div>
+          <div id="B2" class="slot empty" onclick="selectSlot(3)"></div>
+          <div id="B3" class="slot empty" onclick="selectSlot(5)"></div>
+        </div>
+        <div class="raw">原始點數：<span id="bRaw">0</span></div>
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:12px">
+      <button class="clearBtn" onclick="clearRound()">清除本局</button>
+    </div>
+  </div>
+
+  <!-- S/M/R & result -->
+  <div class="card smrBox">
+    <div style="font-weight:800">建議（S / M / R）</div>
+    <div id="Sbox" class="smrLine">S：0 分 → 莊</div>
+    <div id="Mbox" class="smrLine">M：公牌0 張 ｜ 點差0 → 莊</div>
+    <div id="Rbox" class="smrLine">R：尾數0 ｜ 翻邊：否 → 莊</div>
+
+    <div class="resultRow">
+      <button class="btnBlue" onclick="submitResult('閒')">開閒</button>
+      <button class="btnRed" onclick="submitResult('莊')">開莊</button>
+      <button class="btnGray" onclick="submitResult('和')">和</button>
+    </div>
+  </div>
+
+  <!-- history -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-weight:800">歷史紀錄</div>
+      <button class="clearBtn" onclick="clearHistory()">清除歷史</button>
+    </div>
+    <div id="history" class="history" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- keypad -->
+<div class="kbdWrap">
+  <div class="keys">
+    <div class="key" onclick="pressKey('A')">A</div>
+    <div class="key" onclick="pressKey('2')">2</div>
+    <div class="key" onclick="pressKey('3')">3</div>
+    <div class="key" onclick="pressKey('4')">4</div>
+
+    <div class="key" onclick="pressKey('5')">5</div>
+    <div class="key" onclick="pressKey('6')">6</div>
+    <div class="key" onclick="pressKey('7')">7</div>
+    <div class="key" onclick="pressKey('8')">8</div>
+
+    <div class="key" onclick="pressKey('9')">9</div>
+    <div class="key" onclick="pressKey('10')">10</div>
+    <div class="key" onclick="pressKey('J')">J</div>
+    <div class="key" onclick="pressKey('Q')">Q</div>
+
+    <div class="key" onclick="pressKey('K')">K</div>
+    <div class="key red" onclick="pressKey('X')">不補</div>
+    <div class="key" onclick="prevSlot()">◀</div>
+    <div class="key" onclick="nextSlot()">▶</div>
+  </div>
+</div>
+
+<script>
+/*
+  Requirements implemented:
+  - slot order: P1 P2 B1 B2 P3 B3
+  - pressing keys fills selected slot, then moves to next (except last)
+  - 'X' (不補) empties current slot and moves to next (so it doesn't count towards played cards)
+  - raw point values: A=1, 2..9 as number, 10/J/Q/K = 0 for raw; matrix treats 10/J/Q/K as public
+  - S scoring per rules
+  - M uses public count parity, diff = Psum - Bsum, polarity = +1 if public even else -1; decide by polarity*diff sign
+  - R: tail = (pRaw % 10) + (bRaw % 10) (show full sum), flip conditions: 4 cards no public OR playedCount>=5 OR playedCount===6
+  - history records player/banker card faces, predictions (gray) and results (準/失敗 in green/red). If result=和 show '-' for correctness.
+*/
+
+const order = ["P1","P2","B1","B2","P3","B3"];
+let slots = {P1:"",P2:"",P3:"",B1:"",B2:"",B3:""};
+let selected = 0;
+let history = JSON.parse(localStorage.getItem('smr_history') || "[]");
+
+function saveHistory(){ localStorage.setItem('smr_history', JSON.stringify(history)); }
+
+function isPublic(c){ return ["10","J","Q","K"].includes(c); }
+function rawVal(c){
+  if(!c || c==="X") return 0;
+  if(c==="A") return 1;
+  if(["10","J","Q","K"].includes(c)) return 0;
+  return Number(c)||0;
+}
+function matrixVal(c){
+  if(!c || c==="X") return 0;
+  if(c==="A") return 1;
+  if(["10","J","Q","K"].includes(c)) return 0;
+  return Number(c)||0;
+}
+
+/* UI helpers */
+function renderSlots(){
+  order.forEach((id, i) => {
+    const el = document.getElementById(id);
+    const v = slots[id] || "";
+    el.textContent = v || "+";
+    el.classList.toggle("selected", i === selected);
+    el.classList.toggle("empty", !v);
+  });
+  // show raw sums
+  const pRaw = rawVal(slots.P1) + rawVal(slots.P2) + rawVal(slots.P3);
+  const bRaw = rawVal(slots.B1) + rawVal(slots.B2) + rawVal(slots.B3);
+  document.getElementById("pRaw").innerText = pRaw;
+  document.getElementById("bRaw").innerText = bRaw;
+
+  calcSMR(); // update S/M/R display
+  renderHistory(); // keep history visible
+}
+
+/* slot navigation */
+function selectSlot(i){ selected = i; renderSlots(); }
+function prevSlot(){ selected = (selected - 1 + 6) % 6; renderSlots(); }
+function nextSlot(){ selected = (selected + 1) % 6; renderSlots(); }
+
+/* key input */
+function pressKey(k){
+  if(k === "X"){
+    // 不補: clear current slot and advance (does NOT mark played)
+    slots[order[selected]] = "";
+    if(selected < 5) selected++;
+    renderSlots();
+    return;
+  }
+  slots[order[selected]] = k;
+  if(selected < 5) selected++;
+  renderSlots();
+}
+
+/* clear round */
+function clearRound(){
+  slots = {P1:"",P2:"",P3:"",B1:"",B2:"",B3:""};
+  selected = 0;
+  renderSlots();
+}
+
+/* calc S / M / R predictions */
+function calcSMR(){
+  const all = order.map(id => slots[id]).filter(x => x && x !== "");
+  // S score
+  let S = 0;
+  all.forEach(c => {
+    if(c === "8") S += 4;
+    if(c === "9" || c === "A") S += 3;
+    if(c === "2" || c === "3") S += 2;
+    if(c === "4" || c === "5") S += 1;
+  });
+  const S_suggest = (S > 5) ? "閒" : "莊";
+
+  // M matrix
+  const pubCount = order.map(id => slots[id]).filter(c => c && isPublic(c)).length;
+  const pSum = matrixVal(slots.P1) + matrixVal(slots.P2) + matrixVal(slots.P3);
+  const bSum = matrixVal(slots.B1) + matrixVal(slots.B2) + matrixVal(slots.B3);
+  const diff = pSum - bSum; // can be negative
+  const polarity = (pubCount % 2 === 0) ? 1 : -1;
+  const prod = polarity * diff;
+  let M_suggest = "閒";
+  if(prod > 0) M_suggest = "閒";
+  else if(prod < 0) M_suggest = "莊";
+  else M_suggest = "閒";
+
+  // R run value
+  const pRaw = rawVal(slots.P1) + rawVal(slots.P2) + rawVal(slots.P3);
+  const bRaw = rawVal(slots.B1) + rawVal(slots.B2) + rawVal(slots.B3);
+  // tail sum should be (pRaw%10) + (bRaw%10) and shown as full sum (e.g. 8 + 5 = 13)
+  const tail = (pRaw % 10) + (bRaw % 10); // can be 0..18, show full number
+  const R_normal = (tail <= 9) ? "閒" : "莊";
+
+  // flip rules:
+  // - if total played cards >=5 => flip
+  // - if total played cards == 4 and pubAmongPlayed == 0 => flip
+  // - if total played cards == 4 and pubAmongPlayed > 0 => no flip
+  const playedArr = order.map(id => slots[id]).filter(v => v && v !== "");
+  const playedCount = playedArr.length;
+  const pubAmongPlayed = playedArr.filter(c => isPublic(c)).length;
+
+  let flip = false;
+  let flipReason = "未達翻邊條件";
+  if(playedCount >= 5){
+    flip = true;
+    flipReason = `出到 ${playedCount} 張 -> 翻邊`;
+  } else if(playedCount === 4 && pubAmongPlayed === 0){
+    flip = true;
+    flipReason = `四張且無公牌 -> 翻邊`;
+  } else if(playedCount === 4 && pubAmongPlayed > 0){
+    flip = false;
+    flipReason = `四張但有公牌 -> 不翻`;
+  }
+
+  let R_suggest = flip ? (R_normal === "閒" ? "莊" : "閒") : R_normal;
+
+  // update UI
+  document.getElementById("Sbox").innerText = `S：${S} 分 → ${S_suggest}`;
+  document.getElementById("Mbox").innerText = `M：公牌 ${pubCount} 張 ｜ 點差 ${diff} → ${M_suggest}`;
+  document.getElementById("Rbox").innerText = `R：尾數 ${tail} ｜ 翻邊：${flip ? '是' : '否'} (${flipReason}) → ${R_suggest}`;
+
+  window._last = {
+    S_score: S, S_pred: S_suggest,
+    M_pred: M_suggest, M_pub: pubCount, M_diff: diff,
+    R_pred: R_suggest, R_tail: tail, R_flip: flip, R_flipReason: flipReason,
+    pRaw, bRaw,
+    playerCards: [slots.P1||"", slots.P2||"", slots.P3||""],
+    bankerCards: [slots.B1||"", slots.B2||"", slots.B3||""]
+  };
+}
+
+/* submit final result and record history */
+function submitResult(result){
+  calcSMR();
+  const L = window._last || {};
+  // S/M/R correctness: if result is "和" -> mark correctness as null (show '-')
+  const sOk = (result === "和") ? null : (L.S_pred === result);
+  const mOk = (result === "和") ? null : (L.M_pred === result);
+  const rOk = (result === "和") ? null : (L.R_pred === result);
+
+  history.unshift({
+    ts: Date.now(),
+    player: L.playerCards || ["","",""],
+    banker: L.bankerCards || ["","",""],
+    result,
+    S_pred: L.S_pred, S_ok: sOk, S_score: L.S_score,
+    M_pred: L.M_pred, M_ok: mOk, M_pub: L.M_pub, M_diff: L.M_diff,
+    R_pred: L.R_pred, R_ok: rOk, R_tail: L.R_tail, R_flip: L.R_flip, R_flipReason: L.R_flipReason,
+    pRaw: L.pRaw, bRaw: L.bRaw
+  });
+
+  saveHistory();
+  clearRound();
+  renderSlots(); // refresh UI and history
+}
+
+/* render history with full card faces and colored OK/FAIL */
+function renderHistory(){
+  const box = document.getElementById("history");
+  box.innerHTML = "";
+  history.forEach((h, idx) => {
+    const item = document.createElement("div");
+    item.className = "histItem";
+
+    // S/M/R prediction (gray) + result (準/失敗 in green/red, or '-' for tie)
+    function verdictHtml(pred, ok){
+      const predHtml = `<span class="predict">${pred}</span>`;
+      if(ok === null) return `${predHtml}<span class="neutral">-</span>`;
+      return (ok ? ${predHtml}<span class="ok">準</span> : `${predHtml}<span class="bad">失敗</span>`);
+    }
+
+    item.innerHTML = `
+      <div class="histTop">
+        <div style="font-weight:800">#${history.length - idx} 結果: ${h.result}</div>
+        <div style="color:var(--muted);font-size:13px">${new Date(h.ts).toLocaleString()}</div>
+      </div>
+
+      <div class="miniRow" style="margin-top:10px">
+        <div style="min-width:140px">
+          <div style="color:var(--muted);font-size:13px">閒：</div>
+          <div class="miniRow" style="margin-top:6px">
+            <div class="miniSlot">${h.player[0]||''}</div>
+            <div class="miniSlot">${h.player[1]||''}</div>
+            <div class="miniSlot">${h.player[2]||''}</div>
+          </div>
+          <div style="color:var(--muted);font-size:12px;margin-top:6px">原始點: ${h.pRaw}</div>
+        </div>
+
+        <div style="min-width:140px">
+          <div style="color:var(--muted);font-size:13px">莊：</div>
+          <div class="miniRow" style="margin-top:6px">
+            <div class="miniSlot">${h.banker[0]||''}</div>
+            <div class="miniSlot">${h.banker[1]||''}</div>
+            <div class="miniSlot">${h.banker[2]||''}</div>
+          </div>
+          <div style="color:var(--muted);font-size:12px;margin-top:6px">原始點: ${h.bRaw}</div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <div style="min-width:140px">S: ${verdictHtml(h.S_pred, h.S_ok)}</div>
+        <div style="min-width:140px">M: ${verdictHtml(h.M_pred, h.M_ok)}</div>
+        <div style="min-width:160px">R: ${verdictHtml(h.R_pred, h.R_ok)}</div>
+      </div>
+
+      <div style="color:var(--muted);font-size:12px;margin-top:8px">
+        S分:${h.S_score} ｜ M公牌:${h.M_pub} ｜ 點差:${h.M_diff} ｜ R尾:${h.R_tail} ｜ 翻邊:${h.R_flip? '是':'否'} ${h.R_flip?('('+h.R_flipReason+')'):""}
+      </div>
+    `;
+    box.appendChild(item);
+  });
+}
+
+/* clear history */
+function clearHistory(){
+  if(confirm("確定清除所有歷史？")){
+    history = [];
+    saveHistory();
+    renderHistory();
+  }
+}
+
+/* init */
+renderSlots();
+renderHistory();
+</script>
+</body>
+</html>
